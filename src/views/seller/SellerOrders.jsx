@@ -104,12 +104,13 @@ export function SellerOrders() {
                         onChange={(e) => handleStatusChange(f._id, e.target.value)}
                         className="px-3 py-1.5 bg-cream-50 border border-cream-300 rounded-lg text-xs font-bold text-charcoal-800 focus:outline-none focus:border-terracotta-500 disabled:opacity-50"
                       >
-                        <option value="PENDING">PENDING</option>
+                        <option value="PENDING" disabled>PENDING</option>
                         <option value="CONFIRMED">CONFIRMED</option>
                         <option value="PROCESSING">PROCESSING (Crafting/Packing)</option>
                         <option value="SHIPPED">SHIPPED (Dispatched)</option>
                         <option value="OUT_FOR_DELIVERY">OUT FOR DELIVERY</option>
                         <option value="DELIVERED">DELIVERED</option>
+                        <option value="CANCELLED">CANCELLED</option>
                       </select>
                     </div>
                   </div>

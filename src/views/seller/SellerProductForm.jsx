@@ -89,9 +89,35 @@ export function SellerProductForm() {
     setForm({ ...form, images: updated });
   };
 
-  // Support local sample image upload or Cloudinary
+  const compressImageToDataUrl = (file, maxWidth = 900, quality = 0.78) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read image file'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve(reader.result);
+        img.onload = () => {
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(reader.result);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+  // Support local image upload (compressed) or Cloudinary
   const handleFileUpload = async (e, index) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
@@ -100,29 +126,54 @@ export function SellerProductForm() {
     }
 
     setUploadingImage(true);
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      try {
-        const res = await productApi.uploadImage({ image: reader.result });
-        if (res.success && res.data?.url) {
-          handleImageChange(index, res.data.url);
-          toast.success('Image attached successfully!');
-        }
-      } catch (err) {
-        toast.error('Image upload failed');
-      } finally {
-        setUploadingImage(false);
+    try {
+      const compressedDataUrl = await compressImageToDataUrl(file);
+      const res = await productApi.uploadImage({ image: compressedDataUrl });
+      if (res.success && res.data?.url) {
+        handleImageChange(index, res.data.url);
+        toast.success('Image attached successfully!');
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      toast.error(err.message || 'Image upload failed');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const normalizeImageUrl = (raw) => {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return '';
+    if (trimmed.startsWith('data:image/') || /^https?:\/\//i.test(trimmed)) {
+      return trimmed;
+    }
+    if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(trimmed)) {
+      return `https://${trimmed}`;
+    }
+    return trimmed;
+  };
+
+  const isValidImageValue = (val) => {
+    if (!val) return false;
+    if (val.startsWith('data:image/')) return true;
+    try {
+      const parsed = new URL(val);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const validImages = form.images.filter((img) => img && img.trim().length > 0);
-    if (validImages.length === 0) {
-      toast.error('Please provide at least one valid product image URL.');
+    if (uploadingImage) {
+      toast.error('Please wait for the image upload to finish.');
+      return;
+    }
+
+    const trimmedName = form.name.trim();
+    if (trimmedName.length < 3) {
+      toast.error('Product title must be at least 3 characters.');
       return;
     }
 
@@ -131,17 +182,58 @@ export function SellerProductForm() {
       return;
     }
 
+    const trimmedDescription = form.description.trim();
+    if (trimmedDescription.length < 15) {
+      toast.error('Artisan description must be at least 15 characters.');
+      return;
+    }
+
+    const parsedPrice = parseFloat(form.price);
+    if (isNaN(parsedPrice) || parsedPrice <= 0) {
+      toast.error('Selling price must be greater than ₹0.');
+      return;
+    }
+
+    const parsedCompareAt = form.compareAtPrice !== '' && form.compareAtPrice !== null
+      ? parseFloat(form.compareAtPrice)
+      : 0;
+    if (isNaN(parsedCompareAt) || parsedCompareAt < 0) {
+      toast.error('Original price cannot be negative.');
+      return;
+    }
+
+    const parsedStock = parseInt(form.stock, 10);
+    if (isNaN(parsedStock) || parsedStock < 0) {
+      toast.error('Stock quantity must be 0 or greater.');
+      return;
+    }
+
+    const validImages = form.images
+      .map(normalizeImageUrl)
+      .filter((img) => img.length > 0);
+
+    if (validImages.length === 0) {
+      toast.error('Please upload an image or provide at least one image URL.');
+      return;
+    }
+
+    const invalidImg = validImages.find((img) => !isValidImageValue(img));
+    if (invalidImg) {
+      toast.error('Please enter a valid image URL starting with https:// or upload a local image.');
+      return;
+    }
+
     const payload = {
-      name: form.name.trim(),
-      description: form.description.trim(),
+      name: trimmedName,
+      description: trimmedDescription,
       categoryId: form.categoryId,
-      price: parseFloat(form.price),
-      compareAtPrice: form.compareAtPrice ? parseFloat(form.compareAtPrice) : 0,
-      stock: parseInt(form.stock, 10),
+      price: parsedPrice,
+      compareAtPrice: parsedCompareAt,
+      stock: parsedStock,
       materials: form.materials.trim(),
       dimensions: form.dimensions.trim(),
       weight: form.weight.trim(),
-      preparationTime: form.preparationTime.trim(),
+      preparationTime: form.preparationTime.trim() || '2-4 business days',
       images: validImages,
       status: form.status,
     };
@@ -184,6 +276,7 @@ export function SellerProductForm() {
     <div className="flex flex-col md:flex-row min-h-[calc(100vh-5rem)]">
       <DashboardSidebar role="seller" mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
 
+      <DashboardMobileHeader title={isEditing ? 'Edit Product' : 'Add Product'} onMenuOpen={() => setMobileOpen(true)} />
       <main className="flex-1 p-4 sm:p-6 lg:p-10 bg-cream-50/50 space-y-8">
         <div className="flex items-center space-x-3 pb-4 border-b border-cream-200">
           <Link
@@ -253,12 +346,22 @@ export function SellerProductForm() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block font-bold text-charcoal-700 mb-1">
-                  Artisan Description & Craft Story * (min 15 characters)
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-charcoal-700">
+                    Artisan Description & Craft Story * (min 15 characters)
+                  </label>
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      form.description.trim().length >= 15 ? 'text-olive-700' : 'text-amber-600'
+                    }`}
+                  >
+                    {form.description.trim().length} / 15 min chars
+                  </span>
+                </div>
                 <textarea
                   rows={4}
                   required
+                  minLength={15}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   placeholder="Describe your creative process, the traditional tools used, and special care instructions..."
@@ -401,19 +504,29 @@ export function SellerProductForm() {
                   )}
 
                   <input
-                    type="url"
-                    value={imgUrl}
+                    type="text"
+                    value={imgUrl.startsWith('data:image/') ? '[Uploaded Local Image]' : imgUrl}
+                    readOnly={imgUrl.startsWith('data:image/')}
                     onChange={(e) => handleImageChange(idx, e.target.value)}
-                    placeholder="https://images.unsplash.com/... or paste image URL"
-                    className="flex-1 px-3 py-2 bg-white border border-cream-200 rounded-lg text-xs focus:outline-none focus:border-terracotta-500"
+                    placeholder="https://images.unsplash.com/... or upload image ->"
+                    className="flex-1 min-w-0 px-3 py-2 bg-white border border-cream-200 rounded-lg text-xs focus:outline-none focus:border-terracotta-500"
                   />
 
-                  {/* Upload file fallback */}
-                  <label className="p-2 bg-white hover:bg-cream-100 border border-cream-300 rounded-lg cursor-pointer text-charcoal-700" title="Upload local image">
+                  {/* Upload file */}
+                  <label
+                    className={`p-2 bg-white hover:bg-cream-100 border border-cream-300 rounded-lg cursor-pointer text-charcoal-700 flex items-center space-x-1 ${
+                      uploadingImage ? 'opacity-50 pointer-events-none' : ''
+                    }`}
+                    title="Upload local image"
+                  >
                     <Upload className="w-4 h-4" />
+                    <span className="hidden sm:inline text-[11px] font-semibold">
+                      {uploadingImage ? 'Uploading...' : 'Upload'}
+                    </span>
                     <input
                       type="file"
                       accept="image/*"
+                      disabled={uploadingImage}
                       className="hidden"
                       onChange={(e) => handleFileUpload(e, idx)}
                     />
@@ -442,10 +555,16 @@ export function SellerProductForm() {
             </Link>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || uploadingImage}
               className="px-8 py-3 bg-terracotta-500 hover:bg-terracotta-600 text-white font-semibold rounded-xl shadow-md shadow-terracotta-500/20 disabled:opacity-50"
             >
-              {saving ? 'Saving Creation...' : isEditing ? 'Update Listing' : 'Publish Product'}
+              {uploadingImage
+                ? 'Uploading Image...'
+                : saving
+                ? 'Saving Creation...'
+                : isEditing
+                ? 'Update Listing'
+                : 'Publish Product'}
             </button>
           </div>
         </form>

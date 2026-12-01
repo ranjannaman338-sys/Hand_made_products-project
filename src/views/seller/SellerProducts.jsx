@@ -170,7 +170,7 @@ export function SellerProducts() {
 
                       <td className="py-3.5 px-4">
                         <span className="font-bold text-charcoal-800">
-                          ★ {prod.averageRating || 5.0}
+                          ★ {prod.reviewCount > 0 ? Number(prod.averageRating).toFixed(1) : 'New'}
                         </span>{' '}
                         <span className="text-charcoal-400">({prod.reviewCount || 0})</span>
                       </td>

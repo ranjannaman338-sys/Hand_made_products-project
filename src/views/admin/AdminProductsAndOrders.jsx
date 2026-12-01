@@ -44,11 +44,14 @@ export function AdminProducts() {
     }
   };
 
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    loadProducts();
+  };
+
   return (
     <div className="flex flex-col md:flex-row min-h-[calc(100vh-5rem)]">
       <DashboardSidebar role="admin" mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
-
-      <DashboardMobileHeader title="Marketplace Orders" onMenuOpen={() => setMobileOpen(true)} />
 
       <DashboardMobileHeader title="Product Moderation" onMenuOpen={() => setMobileOpen(true)} />
       <main className="flex-1 p-4 sm:p-6 lg:p-10 bg-cream-50/50 space-y-8">
@@ -62,17 +65,24 @@ export function AdminProducts() {
         </div>
 
         {/* Search */}
-        <div className="relative max-w-md">
-          <input
-            type="text"
-            placeholder="Search products by title..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && loadProducts()}
-            className="w-full pl-9 pr-3.5 py-2 bg-white border border-cream-200 rounded-xl text-xs focus:outline-none focus:border-terracotta-500"
-          />
-          <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-2.5" />
-        </div>
+        <form onSubmit={handleSearchSubmit} className="flex items-center space-x-2 max-w-md">
+          <div className="relative flex-1">
+            <input
+              type="text"
+              placeholder="Search products by title..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-9 pr-3.5 py-2 bg-white border border-cream-200 rounded-xl text-xs focus:outline-none focus:border-terracotta-500"
+            />
+            <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-2.5" />
+          </div>
+          <button
+            type="submit"
+            className="px-4 py-2 bg-charcoal-900 hover:bg-charcoal-800 text-white rounded-xl text-xs font-semibold"
+          >
+            Search
+          </button>
+        </form>
 
         {/* Products Table */}
         <div className="bg-white rounded-2xl border border-cream-200 shadow-sm overflow-hidden">
@@ -219,8 +229,8 @@ export function AdminOrders() {
         </div>
 
         {/* Filter by Status */}
-        <div className="flex space-x-2">
-          {['', 'ORDER_PLACED', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((st) => (
+        <div className="flex flex-wrap gap-2">
+          {['', 'ORDER_PLACED', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'].map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}

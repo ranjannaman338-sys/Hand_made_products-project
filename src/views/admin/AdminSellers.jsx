@@ -104,7 +104,7 @@ export function AdminSellers() {
         </div>
 
         {/* Filter Tabs */}
-        <div className="flex space-x-2">
+        <div className="flex flex-wrap gap-2">
           {['', 'pending', 'approved', 'rejected', 'suspended'].map((st) => (
             <button
               key={st}
@@ -203,6 +203,16 @@ export function AdminSellers() {
                         className="px-3.5 py-1.5 bg-olive-700 text-white hover:bg-olive-800 rounded-lg text-xs font-semibold"
                       >
                         Reactivate Studio
+                      </button>
+                    )}
+
+                    {seller.applicationStatus === 'rejected' && (
+                      <button
+                        onClick={() => handleApprove(seller)}
+                        className="px-3.5 py-1.5 bg-olive-700 text-white hover:bg-olive-800 rounded-lg text-xs font-semibold flex items-center space-x-1"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Approve Studio</span>
                       </button>
                     )}
                   </div>

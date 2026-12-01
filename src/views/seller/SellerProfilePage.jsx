@@ -77,6 +77,7 @@ export function SellerProfilePage() {
     <div className="flex flex-col md:flex-row min-h-[calc(100vh-5rem)]">
       <DashboardSidebar role="seller" mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
 
+      <DashboardMobileHeader title="Shop Profile" onMenuOpen={() => setMobileOpen(true)} />
       <main className="flex-1 p-4 sm:p-6 lg:p-10 bg-cream-50/50 space-y-8">
         <div>
           <h1 className="font-serif text-3xl font-bold text-charcoal-900">Artisan Studio Profile</h1>
@@ -85,6 +86,14 @@ export function SellerProfilePage() {
           </p>
         </div>
 
+        {!profile ? (
+          <div className="max-w-xl bg-white p-8 rounded-2xl border border-cream-200 shadow-sm text-xs text-charcoal-600 space-y-2">
+            <p className="font-serif font-bold text-base text-charcoal-900">No Artisan Studio Profile Linked</p>
+            <p>
+              This account does not have an artisan studio profile yet. Only registered artisan accounts maintain a storefront profile.
+            </p>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="max-w-3xl space-y-6 text-xs bg-white p-8 rounded-2xl border border-cream-200 shadow-sm">
           <div>
             <label className="block font-bold text-charcoal-800 uppercase tracking-wider mb-1">
@@ -161,6 +170,7 @@ export function SellerProfilePage() {
             </button>
           </div>
         </form>
+        )}
       </main>
     </div>
   );

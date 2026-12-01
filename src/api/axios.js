@@ -27,12 +27,25 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const customMessage =
-      error.response?.data?.message ||
-      error.response?.data?.error ||
+    const data = error.response?.data;
+    const fieldErrors = Array.isArray(data?.errors) ? data.errors : [];
+    const baseMessage =
+      data?.message ||
+      data?.error ||
       error.message ||
       'An unexpected error occurred';
-    return Promise.reject(new Error(customMessage));
+
+    const customMessage =
+      fieldErrors.length > 0
+        ? fieldErrors
+            .map((e) => (e?.message ? e.message : String(e)))
+            .join(' • ')
+        : baseMessage;
+
+    const err = new Error(customMessage);
+    err.errors = fieldErrors;
+    err.status = error.response?.status;
+    return Promise.reject(err);
   }
 );
 

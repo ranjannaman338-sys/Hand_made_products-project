@@ -1,9 +1,10 @@
 import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Product from '@/models/Product';
+import Category from '@/models/Category';
 import Review from '@/models/Review';
 import { requireAuth } from '@/lib/permissions';
-import { productSchema, validateBody } from '@/lib/validation';
+import { productUpdateSchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
 
 export async function OPTIONS(req) {
@@ -72,7 +73,21 @@ export async function PATCH(req, { params }) {
       return apiError('You do not have permission to modify this product', 403);
     }
 
-    const body = await req.json();
+    const rawBody = await req.json();
+    const { data: body, errors } = validateBody(productUpdateSchema, rawBody);
+    if (errors) {
+      return apiError('Validation failed', 422, errors);
+    }
+
+    if (body.categoryId !== undefined) {
+      if (!mongoose.Types.ObjectId.isValid(body.categoryId)) {
+        return apiError('Invalid category selected.', 400);
+      }
+      const categoryExists = await Category.findById(body.categoryId);
+      if (!categoryExists) {
+        return apiError('Selected category does not exist.', 404);
+      }
+    }
 
     // Partial updates
     const allowedFields = [

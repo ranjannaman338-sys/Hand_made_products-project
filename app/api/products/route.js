@@ -135,6 +135,10 @@ export async function POST(req) {
 
     await connectDB();
 
+    if (!mongoose.Types.ObjectId.isValid(data.categoryId)) {
+      return apiError('Invalid category selected.', 400);
+    }
+
     // Verify category exists
     const categoryExists = await Category.findById(data.categoryId);
     if (!categoryExists) {

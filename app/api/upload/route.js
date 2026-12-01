@@ -55,23 +55,17 @@ export async function POST(req) {
       });
     }
 
-    // Documented Development Fallback:
-    // If base64 data image is passed and Cloudinary is not configured in dev,
-    // we use a curated craft asset URL or the data URI directly.
-    if (image.startsWith('data:image/')) {
-      // Return high-quality curated handmade product fallback
-      const sampleFallbackImages = [
-        'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?q=80&w=800&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1546484475-7f7bd55792da?q=80&w=800&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?q=80&w=800&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?q=80&w=800&auto=format&fit=crop',
-      ];
-      const randomFallback = sampleFallbackImages[Math.floor(Math.random() * sampleFallbackImages.length)];
+    // Fallback when Cloudinary is not configured:
+    // Persist the compressed client data URL directly so the artisan's uploaded photo is preserved.
+    if (typeof image === 'string' && image.startsWith('data:image/')) {
+      if (image.length > 2 * 1024 * 1024) {
+        return apiError('Image is too large. Please upload an image under 1.5 MB.', 413);
+      }
 
       return apiSuccess({
-        url: randomFallback,
-        provider: 'local_sample_fallback',
-        note: 'Cloudinary credentials not configured; used curated development fallback image.',
+        url: image,
+        provider: 'inline_data_url',
+        note: 'Cloudinary credentials not configured; stored compressed inline image.',
       });
     }
 

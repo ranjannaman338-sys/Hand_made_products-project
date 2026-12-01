@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { sellerApi } from '../../api/sellerApi';
-import { Store, Sparkles, MapPin, CheckCircle2, Clock, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Store, Sparkles, MapPin, CheckCircle2, Clock, AlertTriangle, ArrowRight, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export function SellerApply() {
@@ -10,21 +10,21 @@ export function SellerApply() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
-    shopName: '',
-    description: '',
-    location: '',
-    logo: '',
-    banner: '',
+    shopName: sellerProfile?.shopName || '',
+    description: sellerProfile?.description || '',
+    location: sellerProfile?.location || '',
+    logo: sellerProfile?.logo || '',
+    banner: sellerProfile?.banner || '',
   });
   const [loading, setLoading] = useState(false);
+  const [isReapplying, setIsReapplying] = useState(false);
 
   // If already a seller or already submitted application
-  if (isSeller || sellerProfile) {
+  if ((isSeller || sellerProfile) && !isReapplying) {
     if (sellerProfile?.applicationStatus === 'approved') {
-      navigate('/seller/dashboard');
-      return null;
+      return <Navigate to="/seller/dashboard" replace />;
     }
-    return <SellerPending />;
+    return <SellerPending onReapply={() => setIsReapplying(true)} />;
   }
 
   const handleSubmit = async (e) => {
@@ -159,9 +159,25 @@ export function SellerApply() {
   );
 }
 
-export function SellerPending() {
-  const { sellerProfile } = useAuth();
+export function SellerPending({ onReapply }) {
+  const { sellerProfile, refreshUser } = useAuth();
+  const navigate = useNavigate();
+  const [refreshing, setRefreshing] = useState(false);
   const status = sellerProfile?.applicationStatus || 'pending';
+
+  useEffect(() => {
+    refreshUser();
+  }, []);
+
+  const handleRefreshStatus = async () => {
+    setRefreshing(true);
+    try {
+      await refreshUser();
+      toast.success('Application status refreshed');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-6">
@@ -181,6 +197,17 @@ export function SellerPending() {
             <p className="mt-1"><strong>Location:</strong> {sellerProfile?.location}</p>
             <p className="mt-1"><strong>Status:</strong> <span className="text-amber-700 font-bold uppercase">Pending Verification</span></p>
           </div>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={handleRefreshStatus}
+              disabled={refreshing}
+              className="inline-flex items-center space-x-1.5 px-4 py-2 bg-cream-100 hover:bg-cream-200 text-charcoal-800 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{refreshing ? 'Checking...' : 'Check Approval Status'}</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -195,7 +222,14 @@ export function SellerPending() {
           <p className="text-xs text-charcoal-600 leading-relaxed">
             {sellerProfile?.rejectionReason || 'The application was not approved as it requires additional details regarding handmade authenticity.'}
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => (onReapply ? onReapply() : navigate('/seller/apply'))}
+              className="px-5 py-2.5 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-xl text-xs font-semibold"
+            >
+              Revise & Reapply
+            </button>
             <Link
               to="/contact"
               className="inline-block px-5 py-2.5 bg-charcoal-900 text-white rounded-xl text-xs font-semibold"

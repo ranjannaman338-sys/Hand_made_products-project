@@ -3,6 +3,7 @@ import { adminApi } from '../../api/adminApi';
 import { DashboardSidebar, DashboardMobileHeader, DashboardStatCard} from '../../components/dashboard/DashboardLayout';
 import { FolderTree, Tag, Plus, Edit3, Trash2, Check, X } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
+import { ConfirmationModal } from '../../components/common/ModalsAndPagination';
 import toast from 'react-hot-toast';
 
 export function AdminCategories() {
@@ -10,7 +11,10 @@ export function AdminCategories() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [form, setForm] = useState({
     name: '',
@@ -61,16 +65,39 @@ export function AdminCategories() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const trimmedName = form.name.trim();
+    if (trimmedName.length < 2) {
+      toast.error('Category name must be at least 2 characters.');
+      return;
+    }
+
+    let imageVal = form.image.trim();
+    if (!imageVal) {
+      toast.error('Category image URL is required.');
+      return;
+    }
+    if (!imageVal.startsWith('data:image/') && !/^https?:\/\//i.test(imageVal)) {
+      imageVal = `https://${imageVal}`;
+    }
+
+    const payload = {
+      name: trimmedName,
+      description: form.description.trim(),
+      image: imageVal,
+      isActive: form.isActive,
+    };
+
+    setSaving(true);
     try {
       if (editingCategory) {
-        const res = await adminApi.updateCategory(editingCategory._id, form);
+        const res = await adminApi.updateCategory(editingCategory._id, payload);
         if (res.success) {
           toast.success('Category updated successfully!');
           setModalOpen(false);
           loadCategories();
         }
       } else {
-        const res = await adminApi.createCategory(form);
+        const res = await adminApi.createCategory(payload);
         if (res.success) {
           toast.success('Category created successfully!');
           setModalOpen(false);
@@ -79,19 +106,25 @@ export function AdminCategories() {
       }
     } catch (err) {
       toast.error(err.message || 'Operation failed');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete/deactivate this category?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      const res = await adminApi.deleteCategory(id);
+      const res = await adminApi.deleteCategory(deleteTarget._id);
       if (res.success) {
         toast.success(res.data.message || 'Category processed');
+        setDeleteTarget(null);
         loadCategories();
       }
     } catch (err) {
       toast.error(err.message || 'Failed to remove category');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -155,11 +188,11 @@ export function AdminCategories() {
                     <span>Edit</span>
                   </button>
                   <button
-                    onClick={() => handleDelete(cat._id)}
+                    onClick={() => setDeleteTarget(cat)}
                     className="p-1.5 text-charcoal-600 hover:text-red-600 hover:bg-red-50 rounded-lg text-xs font-semibold flex items-center space-x-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Deactivate</span>
+                    <span>{cat.isActive ? 'Deactivate' : 'Delete'}</span>
                   </button>
                 </div>
               </div>
@@ -190,7 +223,7 @@ export function AdminCategories() {
                 <div>
                   <label className="block font-bold text-charcoal-700 mb-1">Image URL *</label>
                   <input
-                    type="url"
+                    type="text"
                     required
                     value={form.image}
                     onChange={(e) => setForm({ ...form, image: e.target.value })}
@@ -231,15 +264,26 @@ export function AdminCategories() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-lg font-semibold"
+                    disabled={saving}
+                    className="px-5 py-2 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-lg font-semibold disabled:opacity-50"
                   >
-                    Save Category
+                    {saving ? 'Saving...' : 'Save Category'}
                   </button>
                 </div>
               </form>
             </div>
           </div>
         )}
+
+        <ConfirmationModal
+          isOpen={Boolean(deleteTarget)}
+          title={deleteTarget?.isActive ? 'Deactivate Category?' : 'Delete Category?'}
+          message={`Are you sure you want to ${deleteTarget?.isActive ? 'deactivate or remove' : 'permanently delete'} "${deleteTarget?.name}"? Categories with existing products will be safely deactivated.`}
+          confirmText={deleting ? 'Processing...' : deleteTarget?.isActive ? 'Deactivate Category' : 'Delete Category'}
+          confirmVariant="danger"
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeleteTarget(null)}
+        />
       </main>
     </div>
   );
@@ -250,6 +294,9 @@ export function AdminCoupons() {
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const defaultExpiry = () => new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
   const [form, setForm] = useState({
     code: '',
@@ -257,7 +304,7 @@ export function AdminCoupons() {
     discountValue: '',
     minimumOrderValue: '0',
     maximumDiscount: '0',
-    expiryDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    expiryDate: defaultExpiry(),
     usageLimit: '100',
     isActive: true,
   });
@@ -282,11 +329,29 @@ export function AdminCoupons() {
 
   const handleCreateCoupon = async (e) => {
     e.preventDefault();
+    const code = form.code.toUpperCase().trim();
+    if (code.length < 3 || code.length > 20) {
+      toast.error('Coupon code must be between 3 and 20 characters.');
+      return;
+    }
+
+    const discountValue = parseFloat(form.discountValue);
+    if (isNaN(discountValue) || discountValue <= 0) {
+      toast.error('Discount value must be greater than 0.');
+      return;
+    }
+
+    if (form.discountType === 'PERCENTAGE' && discountValue > 100) {
+      toast.error('Percentage discount cannot exceed 100%.');
+      return;
+    }
+
+    setSaving(true);
     try {
       const payload = {
-        code: form.code.toUpperCase().trim(),
+        code,
         discountType: form.discountType,
-        discountValue: parseFloat(form.discountValue),
+        discountValue,
         minimumOrderValue: parseFloat(form.minimumOrderValue || 0),
         maximumDiscount: parseFloat(form.maximumDiscount || 0),
         expiryDate: form.expiryDate,
@@ -298,10 +363,22 @@ export function AdminCoupons() {
       if (res.success) {
         toast.success(`Coupon ${payload.code} created successfully!`);
         setModalOpen(false);
+        setForm({
+          code: '',
+          discountType: 'PERCENTAGE',
+          discountValue: '',
+          minimumOrderValue: '0',
+          maximumDiscount: '0',
+          expiryDate: defaultExpiry(),
+          usageLimit: '100',
+          isActive: true,
+        });
         loadCoupons();
       }
     } catch (err) {
       toast.error(err.message || 'Failed to create coupon');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -503,9 +580,10 @@ export function AdminCoupons() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-lg font-semibold"
+                    disabled={saving}
+                    className="px-5 py-2 bg-terracotta-500 hover:bg-terracotta-600 text-white rounded-lg font-semibold disabled:opacity-50"
                   >
-                    Save Coupon
+                    {saving ? 'Saving...' : 'Save Coupon'}
                   </button>
                 </div>
               </form>

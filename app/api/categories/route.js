@@ -1,5 +1,6 @@
 import connectDB from '@/lib/mongodb';
 import Category from '@/models/Category';
+import { getAuthUser } from '@/lib/auth';
 import { requireAdmin } from '@/lib/permissions';
 import { categorySchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
@@ -11,7 +12,18 @@ export async function OPTIONS(req) {
 export async function GET(req) {
   try {
     await connectDB();
-    const categories = await Category.find({ isActive: true }).sort({ name: 1 }).lean();
+    const { searchParams } = new URL(req.url);
+    const includeInactive = searchParams.get('includeInactive') === 'true';
+
+    let filter = { isActive: true };
+    if (includeInactive) {
+      const user = await getAuthUser(req);
+      if (user?.role === 'admin') {
+        filter = {};
+      }
+    }
+
+    const categories = await Category.find(filter).sort({ name: 1 }).lean();
     return apiSuccess({ categories });
   } catch (error) {
     console.error('Categories error:', error);

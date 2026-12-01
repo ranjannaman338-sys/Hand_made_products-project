@@ -46,6 +46,10 @@ export async function PATCH(req, { params }) {
       return apiError('Access denied. You cannot modify fulfillment for another seller.', 403);
     }
 
+    if (['DELIVERED', 'CANCELLED'].includes(fulfillment.fulfillmentStatus)) {
+      return apiError(`Cannot change status once fulfillment is ${fulfillment.fulfillmentStatus}.`, 400);
+    }
+
     fulfillment.fulfillmentStatus = status;
     if (status === 'SHIPPED') {
       fulfillment.shippedAt = new Date();
@@ -64,11 +68,20 @@ export async function PATCH(req, { params }) {
     // Check if overall parent order status can be advanced
     const allFulfillments = await SellerFulfillment.find({ orderId: fulfillment.orderId });
     const allDelivered = allFulfillments.every((f) => f.fulfillmentStatus === 'DELIVERED');
+    const allCancelled = allFulfillments.every((f) => f.fulfillmentStatus === 'CANCELLED');
     const anyShipped = allFulfillments.some((f) => ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(f.fulfillmentStatus));
 
     const order = await Order.findById(fulfillment.orderId);
     if (order && order.orderStatus !== 'CANCELLED') {
-      if (allDelivered && order.orderStatus !== 'DELIVERED') {
+      if (allCancelled) {
+        order.orderStatus = 'CANCELLED';
+        order.statusHistory.push({
+          status: 'CANCELLED',
+          note: 'All artisan fulfillments were cancelled',
+          timestamp: new Date(),
+        });
+        await order.save();
+      } else if (allDelivered && order.orderStatus !== 'DELIVERED') {
         order.orderStatus = 'DELIVERED';
         if (order.paymentMethod === 'COD') {
           order.paymentStatus = 'PAID';

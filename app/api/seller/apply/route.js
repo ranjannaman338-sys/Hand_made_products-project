@@ -24,6 +24,27 @@ export async function POST(req) {
 
     const existingProfile = await SellerProfile.findOne({ userId: user._id });
     if (existingProfile) {
+      if (existingProfile.applicationStatus === 'rejected') {
+        existingProfile.shopName = data.shopName;
+        existingProfile.description = data.description;
+        existingProfile.location = data.location;
+        existingProfile.logo = data.logo || '';
+        existingProfile.banner = data.banner || '';
+        existingProfile.applicationStatus = 'pending';
+        existingProfile.rejectionReason = '';
+        await existingProfile.save();
+
+        if (user.role !== 'admin') {
+          user.role = 'seller';
+          await user.save();
+        }
+
+        return apiSuccess({
+          message: 'Your revised artisan application has been resubmitted for administrator review.',
+          profile: existingProfile,
+        });
+      }
+
       return apiError(
         `You have already submitted an application (Status: ${existingProfile.applicationStatus}).`,
         409

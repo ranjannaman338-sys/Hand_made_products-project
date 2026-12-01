@@ -10,7 +10,7 @@ export const adminApi = {
   updateProductStatus: (id, status) => api.patch(`/admin/products/${id}/status`, { status }).then((res) => res.data),
   getOrders: (params) => api.get('/admin/orders', { params }).then((res) => res.data),
   updateOrderStatus: (id, data) => api.patch(`/orders/${id}`, data).then((res) => res.data),
-  getCategories: () => api.get('/categories').then((res) => res.data),
+  getCategories: () => api.get('/categories', { params: { includeInactive: 'true' } }).then((res) => res.data),
   createCategory: (data) => api.post('/categories', data).then((res) => res.data),
   updateCategory: (id, data) => api.patch(`/categories/${id}`, data).then((res) => res.data),
   deleteCategory: (id) => api.delete(`/categories/${id}`).then((res) => res.data),

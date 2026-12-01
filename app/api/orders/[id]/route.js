@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import connectDB from '@/lib/mongodb';
 import Order from '@/models/Order';
+import SellerFulfillment from '@/models/SellerFulfillment';
 import Review from '@/models/Review';
 import { requireAuth } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
@@ -59,6 +60,10 @@ export async function PATCH(req, { params }) {
     }
 
     const { id } = params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return apiError('Invalid order ID', 400);
+    }
+
     const body = await req.json();
     const { orderStatus, note = '' } = body;
 
@@ -93,6 +98,35 @@ export async function PATCH(req, { params }) {
     });
 
     await order.save();
+
+    // Sync SellerFulfillment records so Artisan Portal stays consistent with Admin updates
+    const fulfillmentStatusMap = {
+      ORDER_PLACED: 'PENDING',
+      CONFIRMED: 'CONFIRMED',
+      PROCESSING: 'PROCESSING',
+      SHIPPED: 'SHIPPED',
+      OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
+      DELIVERED: 'DELIVERED',
+      CANCELLED: 'CANCELLED',
+    };
+    const mappedStatus = fulfillmentStatusMap[orderStatus];
+    if (mappedStatus) {
+      const fulfillments = await SellerFulfillment.find({ orderId: order._id });
+      for (const f of fulfillments) {
+        if (f.fulfillmentStatus !== mappedStatus) {
+          f.fulfillmentStatus = mappedStatus;
+          if (mappedStatus === 'SHIPPED' && !f.shippedAt) f.shippedAt = new Date();
+          if (mappedStatus === 'DELIVERED' && !f.deliveredAt) f.deliveredAt = new Date();
+          f.statusHistory.push({
+            status: mappedStatus,
+            note: note || `Synced with administrator order status (${orderStatus})`,
+            timestamp: new Date(),
+          });
+          await f.save();
+        }
+      }
+    }
+
     return apiSuccess(order);
   } catch (error) {
     console.error('Order status update error:', error);
