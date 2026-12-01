@@ -3,6 +3,8 @@ import Product from '@/models/Product';
 import { requireAdmin } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
 
+export const dynamic = 'force-dynamic';
+
 export async function OPTIONS(req) {
   return handleOptions(req);
 }

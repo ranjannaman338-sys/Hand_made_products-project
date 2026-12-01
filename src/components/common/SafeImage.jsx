@@ -13,7 +13,7 @@
  *   "avatar"    → small circular user placeholder
  *   "logo"      → small square shop-logo placeholder
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Package, User, Store, Image } from 'lucide-react';
 
 // High-quality, freely embeddable fallback images (Picsum / Unsplash)
@@ -52,6 +52,12 @@ export function SafeImage({
   const [currentSrc, setCurrentSrc] = useState(src || null);
   const [triedFallback, setTriedFallback] = useState(false);
   const [failed, setFailed] = useState(!src); // immediately failed if no src
+
+  useEffect(() => {
+    setCurrentSrc(src || null);
+    setTriedFallback(false);
+    setFailed(!src);
+  }, [src]);
 
   const handleError = () => {
     if (!triedFallback) {

@@ -5,6 +5,8 @@ import { requireAdmin } from '@/lib/permissions';
 import { categorySchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
 
+export const dynamic = 'force-dynamic';
+
 export async function OPTIONS(req) {
   return handleOptions(req);
 }
