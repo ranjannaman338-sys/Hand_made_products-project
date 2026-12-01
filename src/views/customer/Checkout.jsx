@@ -173,7 +173,7 @@ export function Checkout() {
           try {
             const rzpRes = await orderApi.createRazorpayOrder(order._id);
             if (rzpRes.success) {
-              toast.info('Razorpay test payment order initialized. Redirecting to invoice.');
+              toast.success('Razorpay test payment order initialized. Redirecting to invoice.');
             }
           } catch (e) {
             toast.error('Razorpay test gateway unavailable; order placed with Cash on Delivery fallback.');

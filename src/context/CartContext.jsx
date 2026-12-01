@@ -64,6 +64,19 @@ export function CartProvider({ children }) {
     fetchCart();
   }, [fetchCart]);
 
+  const syncGuestCartState = (cartList) => {
+    const sub = cartList.reduce((sum, it) => sum + (it.price || 0) * (it.quantity || 1), 0);
+    const ship = sub >= 999 || sub === 0 ? 0 : 99;
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('kalakart_guest_cart', JSON.stringify(cartList));
+    }
+    setItems(cartList);
+    setItemCount(cartList.reduce((s, it) => s + (it.quantity || 1), 0));
+    setSubtotal(sub);
+    setShippingAmount(ship);
+    setTotalAmount(sub + ship);
+  };
+
   const addToCart = async (product, quantity = 1) => {
     if (product.stock <= 0) {
       toast.error('This product is currently out of stock.');
@@ -90,7 +103,11 @@ export function CartProvider({ children }) {
           toast.error(`Cannot add more than ${product.stock} items in stock.`);
           return false;
         }
-        current[existingIdx].quantity = newQty;
+        current[existingIdx] = {
+          ...current[existingIdx],
+          quantity: newQty,
+          lineTotal: current[existingIdx].price * newQty,
+        };
       } else {
         current.push({
           productId: product._id,
@@ -105,9 +122,7 @@ export function CartProvider({ children }) {
           lineTotal: product.price * quantity,
         });
       }
-      localStorage.setItem('kalakart_guest_cart', JSON.stringify(current));
-      setItems(current);
-      setItemCount(current.reduce((s, it) => s + it.quantity, 0));
+      syncGuestCartState(current);
       toast.success(`Added "${product.name}" to cart!`);
       return true;
     }
@@ -126,17 +141,11 @@ export function CartProvider({ children }) {
     } else {
       const current = items.map((it) => {
         if ((it.productId?._id || it.productId) === productId) {
-          return { ...it, quantity };
+          return { ...it, quantity, lineTotal: (it.price || 0) * quantity };
         }
         return it;
       });
-      localStorage.setItem('kalakart_guest_cart', JSON.stringify(current));
-      setItems(current);
-      setItemCount(current.reduce((s, it) => s + it.quantity, 0));
-      const sub = current.reduce((sum, it) => sum + (it.price || 0) * it.quantity, 0);
-      setSubtotal(sub);
-      setShippingAmount(sub >= 999 || sub === 0 ? 0 : 99);
-      setTotalAmount(sub + (sub >= 999 || sub === 0 ? 0 : 99));
+      syncGuestCartState(current);
     }
   };
 
@@ -151,13 +160,7 @@ export function CartProvider({ children }) {
       }
     } else {
       const current = items.filter((it) => (it.productId?._id || it.productId) !== productId);
-      localStorage.setItem('kalakart_guest_cart', JSON.stringify(current));
-      setItems(current);
-      setItemCount(current.reduce((s, it) => s + it.quantity, 0));
-      const sub = current.reduce((sum, it) => sum + (it.price || 0) * it.quantity, 0);
-      setSubtotal(sub);
-      setShippingAmount(sub >= 999 || sub === 0 ? 0 : 99);
-      setTotalAmount(sub + (sub >= 999 || sub === 0 ? 0 : 99));
+      syncGuestCartState(current);
       toast.success('Item removed from cart');
     }
   };

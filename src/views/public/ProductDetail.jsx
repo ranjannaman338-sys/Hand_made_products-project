@@ -186,7 +186,7 @@ export function ProductDetail() {
 
           {/* Rating Summary */}
           <div className="flex items-center space-x-3">
-            <RatingStars rating={product.averageRating || 5.0} reviewCount={product.reviewCount || 0} size="md" />
+            <RatingStars rating={product.reviewCount > 0 ? product.averageRating : 0} reviewCount={product.reviewCount || 0} size="md" />
             <span className="text-xs text-charcoal-400">|</span>
             <span className="text-xs text-olive-700 font-semibold flex items-center">
               <CheckCircle2 className="w-3.5 h-3.5 mr-1" />

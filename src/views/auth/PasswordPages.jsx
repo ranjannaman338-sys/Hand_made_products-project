@@ -103,7 +103,7 @@ export function ForgotPassword() {
 
 export function ResetPassword() {
   const navigate = useNavigate();
-  const searchParams = new URLSearchParams(window.location.search);
+  const searchParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   const initialToken = searchParams.get('token') || '';
 
   const [token, setToken] = useState(initialToken);

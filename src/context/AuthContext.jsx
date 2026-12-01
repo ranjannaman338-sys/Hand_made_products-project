@@ -7,7 +7,9 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [sellerProfile, setSellerProfile] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('kalakart_token') || null);
+  const [token, setToken] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('kalakart_token') || null : null
+  );
   const [loading, setLoading] = useState(true);
 
   // Load current session

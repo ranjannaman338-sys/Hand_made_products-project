@@ -98,7 +98,7 @@ export function ProductCard({ product }) {
 
           {/* Rating */}
           <div className="mb-3">
-            <RatingStars rating={product.averageRating || 5.0} reviewCount={product.reviewCount || 0} size="sm" />
+            <RatingStars rating={product.reviewCount > 0 ? product.averageRating : 0} reviewCount={product.reviewCount || 0} size="sm" />
           </div>
         </div>
       </div>

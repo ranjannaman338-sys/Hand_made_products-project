@@ -36,6 +36,14 @@ export function Profile() {
   };
 
   useEffect(() => {
+    if (user) {
+      setName(user.name || '');
+      setPhone(user.phone || '');
+      setAvatar(user.avatar || '');
+    }
+  }, [user]);
+
+  useEffect(() => {
     loadAddresses();
   }, []);
 
@@ -155,7 +163,7 @@ export function Profile() {
             <div>
               <label className="block font-bold text-charcoal-700 mb-1">Avatar Image URL</label>
               <input
-                type="url"
+                type="text"
                 value={avatar}
                 onChange={(e) => setAvatar(e.target.value)}
                 className="w-full px-3 py-2 bg-cream-50 border border-cream-200 rounded-lg focus:outline-none focus:border-terracotta-500"
