@@ -3,6 +3,7 @@ import connectDB from '@/lib/mongodb';
 import Coupon from '@/models/Coupon';
 import { requireAdmin } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -34,6 +35,11 @@ export async function PATCH(req, { params }) {
     if (body.usageLimit !== undefined) coupon.usageLimit = body.usageLimit;
 
     await coupon.save();
+    await emitRealtimeEvent({
+      type: 'coupon:updated',
+      channels: ['admin'],
+      payload: { action: 'updated', code: coupon.code },
+    });
 
     return apiSuccess(coupon);
   } catch (error) {

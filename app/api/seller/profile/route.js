@@ -2,6 +2,7 @@ import connectDB from '@/lib/mongodb';
 import SellerProfile from '@/models/SellerProfile';
 import { requireAuth } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -46,6 +47,16 @@ export async function PATCH(req) {
     if (body.banner !== undefined) profile.banner = body.banner;
 
     await profile.save();
+
+    await emitRealtimeEvent({
+      type: 'seller:updated',
+      channels: ['public', 'admin', `seller:${user._id.toString()}`],
+      payload: {
+        action: 'profile_updated',
+        sellerProfileId: profile._id.toString(),
+        shopName: profile.shopName,
+      },
+    });
 
     return apiSuccess({
       message: 'Shop profile updated successfully',

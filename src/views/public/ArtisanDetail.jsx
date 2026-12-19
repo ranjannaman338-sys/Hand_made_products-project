@@ -4,6 +4,7 @@ import { MapPin, ShieldCheck, Mail, Calendar, ArrowLeft } from 'lucide-react';
 import { sellerApi } from '../../api/sellerApi';
 import { ProductGrid } from '../../components/products/ProductGrid';
 import { LoadingSpinner, EmptyState } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 
 export function ArtisanDetail() {
   const { slug } = useParams();
@@ -12,27 +13,33 @@ export function ArtisanDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    async function loadStudio() {
+  const loadStudio = async (silent = false) => {
+    if (!silent) {
       setLoading(true);
       setError(null);
-      try {
-        const res = await sellerApi.getArtisanDetail(slug);
-        if (res.success && res.data?.artisan) {
-          setArtisan(res.data.artisan);
-          setProducts(res.data.products || []);
-        } else {
-          setError('Artisan studio not found');
-        }
-      } catch (err) {
-        setError(err.message || 'Failed to load artisan profile');
-      } finally {
-        setLoading(false);
-      }
     }
+    try {
+      const res = await sellerApi.getArtisanDetail(slug);
+      if (res.success && res.data?.artisan) {
+        setArtisan(res.data.artisan);
+        setProducts(res.data.products || []);
+      } else if (!silent) {
+        setError('Artisan studio not found');
+      }
+    } catch (err) {
+      if (!silent) setError(err.message || 'Failed to load artisan profile');
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
 
+  useEffect(() => {
     if (slug) loadStudio();
   }, [slug]);
+
+  useRealtimeEvent(['seller:updated', 'product:updated'], () => {
+    if (slug) loadStudio(true);
+  });
 
   if (loading) {
     return (

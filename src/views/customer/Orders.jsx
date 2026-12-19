@@ -3,26 +3,32 @@ import { Link } from 'react-router-dom';
 import { orderApi } from '../../api/orderApi';
 import { Package, ArrowRight, Clock, ShieldCheck, ChevronRight } from 'lucide-react';
 import { LoadingSpinner, EmptyState } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 
 export function Orders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function loadOrders() {
-      try {
-        const res = await orderApi.getOrders();
-        if (res.success) {
-          setOrders(res.data.orders || []);
-        }
-      } catch (err) {
-        console.error('Failed to load orders:', err);
-      } finally {
-        setLoading(false);
+  const loadOrders = async (silent = false) => {
+    try {
+      const res = await orderApi.getOrders();
+      if (res.success) {
+        setOrders(res.data.orders || []);
       }
+    } catch (err) {
+      console.error('Failed to load orders:', err);
+    } finally {
+      if (!silent) setLoading(false);
     }
+  };
+
+  useEffect(() => {
     loadOrders();
   }, []);
+
+  useRealtimeEvent(['order:created', 'order:updated'], () => {
+    loadOrders(true);
+  });
 
   if (loading) {
     return (

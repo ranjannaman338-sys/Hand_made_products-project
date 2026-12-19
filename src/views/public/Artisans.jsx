@@ -4,24 +4,30 @@ import { sellerApi } from '../../api/sellerApi';
 import { ArtisanCard } from '../../components/common/Cards';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
 import { Compass, Sparkles } from 'lucide-react';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 
 export function Artisans() {
   const [artisans, setArtisans] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await sellerApi.getArtisans();
-        if (res.success) setArtisans(res.data.artisans || []);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
+  const loadArtisans = async (silent = false) => {
+    try {
+      const res = await sellerApi.getArtisans();
+      if (res.success) setArtisans(res.data.artisans || []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      if (!silent) setLoading(false);
     }
-    load();
+  };
+
+  useEffect(() => {
+    loadArtisans();
   }, []);
+
+  useRealtimeEvent('seller:updated', () => {
+    loadArtisans(true);
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">

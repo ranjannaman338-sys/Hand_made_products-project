@@ -4,6 +4,7 @@ import { getAuthUser } from '@/lib/auth';
 import { requireAdmin } from '@/lib/permissions';
 import { categorySchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +60,12 @@ export async function POST(req) {
     const category = await Category.create({
       ...data,
       slug,
+    });
+
+    await emitRealtimeEvent({
+      type: 'category:updated',
+      channels: ['public', 'admin'],
+      payload: { action: 'created', categoryId: category._id.toString(), name: category.name },
     });
 
     return apiSuccess(category, 201);

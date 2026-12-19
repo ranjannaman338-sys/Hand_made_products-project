@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { RealtimeProvider } from './context/RealtimeContext';
 
 // Layout Components
 import { Navbar } from './components/layout/Navbar';
@@ -88,7 +89,8 @@ export function App() {
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-        <CartProvider>
+          <RealtimeProvider>
+            <CartProvider>
           <WishlistProvider>
             <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
             <div className="min-h-screen flex flex-col bg-ivory text-charcoal-800 font-sans">
@@ -323,6 +325,7 @@ export function App() {
             </div>
           </WishlistProvider>
         </CartProvider>
+        </RealtimeProvider>
       </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

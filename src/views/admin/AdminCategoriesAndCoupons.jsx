@@ -4,6 +4,7 @@ import { DashboardSidebar, DashboardMobileHeader, DashboardStatCard} from '../..
 import { FolderTree, Tag, Plus, Edit3, Trash2, Check, X } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
 import { ConfirmationModal } from '../../components/common/ModalsAndPagination';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 import toast from 'react-hot-toast';
 
 export function AdminCategories() {
@@ -23,8 +24,8 @@ export function AdminCategories() {
     isActive: true,
   });
 
-  const loadCategories = async () => {
-    setLoading(true);
+  const loadCategories = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await adminApi.getCategories();
       if (res.success) {
@@ -33,13 +34,17 @@ export function AdminCategories() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadCategories();
   }, []);
+
+  useRealtimeEvent('category:updated', () => {
+    loadCategories(true);
+  });
 
   const handleOpenCreate = () => {
     setEditingCategory(null);
@@ -309,8 +314,8 @@ export function AdminCoupons() {
     isActive: true,
   });
 
-  const loadCoupons = async () => {
-    setLoading(true);
+  const loadCoupons = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await adminApi.getCoupons();
       if (res.success) {
@@ -319,13 +324,17 @@ export function AdminCoupons() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadCoupons();
   }, []);
+
+  useRealtimeEvent('coupon:updated', () => {
+    loadCoupons(true);
+  });
 
   const handleCreateCoupon = async (e) => {
     e.preventDefault();

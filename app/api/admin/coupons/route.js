@@ -3,6 +3,7 @@ import Coupon from '@/models/Coupon';
 import { requireAdmin } from '@/lib/permissions';
 import { couponSchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -40,6 +41,11 @@ export async function POST(req) {
     }
 
     const coupon = await Coupon.create(data);
+    await emitRealtimeEvent({
+      type: 'coupon:updated',
+      channels: ['admin'],
+      payload: { action: 'created', code: coupon.code },
+    });
     return apiSuccess(coupon, 201);
   } catch (error) {
     console.error('Create coupon error:', error);

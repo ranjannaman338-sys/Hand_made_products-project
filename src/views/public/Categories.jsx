@@ -2,24 +2,30 @@ import React, { useState, useEffect } from 'react';
 import { categoryApi } from '../../api/categoryApi';
 import { CategoryCard } from '../../components/common/Cards';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 
 export function Categories() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await categoryApi.getCategories();
-        if (res.success) setCategories(res.data.categories || []);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
+  const loadCategories = async (silent = false) => {
+    try {
+      const res = await categoryApi.getCategories();
+      if (res.success) setCategories(res.data.categories || []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      if (!silent) setLoading(false);
     }
-    load();
+  };
+
+  useEffect(() => {
+    loadCategories();
   }, []);
+
+  useRealtimeEvent('category:updated', () => {
+    loadCategories(true);
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">

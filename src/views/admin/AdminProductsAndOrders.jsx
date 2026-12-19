@@ -3,6 +3,7 @@ import { adminApi } from '../../api/adminApi';
 import { DashboardSidebar, DashboardMobileHeader, DashboardStatCard} from '../../components/dashboard/DashboardLayout';
 import { Package, Search, Eye, ShieldAlert, Check } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 import toast from 'react-hot-toast';
 
 export function AdminProducts() {
@@ -11,8 +12,8 @@ export function AdminProducts() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
-  const loadProducts = async () => {
-    setLoading(true);
+  const loadProducts = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = {};
       if (search) params.q = search;
@@ -23,13 +24,17 @@ export function AdminProducts() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadProducts();
   }, []);
+
+  useRealtimeEvent('product:updated', () => {
+    loadProducts(true);
+  });
 
   const handleToggleStatus = async (product) => {
     const nextStatus = product.status === 'active' ? 'inactive' : 'active';
@@ -180,8 +185,8 @@ export function AdminOrders() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
 
-  const loadOrders = async () => {
-    setLoading(true);
+  const loadOrders = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = {};
       if (statusFilter) params.status = statusFilter;
@@ -192,13 +197,17 @@ export function AdminOrders() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadOrders();
   }, [statusFilter]);
+
+  useRealtimeEvent(['order:created', 'order:updated'], () => {
+    loadOrders(true);
+  });
 
   const handleUpdateStatus = async (orderId, orderStatus) => {
     try {

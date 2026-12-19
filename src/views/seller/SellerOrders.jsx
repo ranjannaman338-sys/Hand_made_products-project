@@ -3,6 +3,7 @@ import { sellerApi } from '../../api/sellerApi';
 import { DashboardSidebar, DashboardMobileHeader, DashboardStatCard} from '../../components/dashboard/DashboardLayout';
 import { ShoppingBag, Truck, CheckCircle2, Clock, MapPin, ChevronDown } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 import toast from 'react-hot-toast';
 
 export function SellerOrders() {
@@ -11,8 +12,8 @@ export function SellerOrders() {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
 
-  const loadFulfillments = async () => {
-    setLoading(true);
+  const loadFulfillments = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await sellerApi.getOrders();
       if (res.success) {
@@ -21,13 +22,17 @@ export function SellerOrders() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadFulfillments();
   }, []);
+
+  useRealtimeEvent(['order:created', 'order:updated'], () => {
+    loadFulfillments(true);
+  });
 
   const handleStatusChange = async (id, newStatus) => {
     setUpdatingId(id);

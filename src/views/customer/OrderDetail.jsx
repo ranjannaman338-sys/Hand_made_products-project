@@ -17,6 +17,7 @@ import { OrderStatusTimeline } from '../../components/common/OrderStatusTimeline
 import { RatingStars } from '../../components/common/RatingStars';
 import { ConfirmationModal } from '../../components/common/ModalsAndPagination';
 import { LoadingSpinner, EmptyState } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 import toast from 'react-hot-toast';
 
 export function OrderDetail() {
@@ -38,27 +39,35 @@ export function OrderDetail() {
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
 
-  const fetchOrderDetail = async () => {
-    setLoading(true);
-    setError(null);
+  const fetchOrderDetail = async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await orderApi.getOrder(orderId);
       if (res.success && res.data?.order) {
         setOrder(res.data.order);
         setReviews(res.data.reviews || []);
-      } else {
+      } else if (!silent) {
         setError('Order not found or access denied.');
       }
     } catch (err) {
-      setError(err.message || 'Failed to load order.');
+      if (!silent) setError(err.message || 'Failed to load order.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (orderId) fetchOrderDetail();
   }, [orderId]);
+
+  useRealtimeEvent('order:updated', (ev) => {
+    if (!ev?.payload?.orderId || ev.payload.orderId === orderId) {
+      fetchOrderDetail(true);
+    }
+  });
 
   const handleCancelOrder = async () => {
     setCancelling(true);

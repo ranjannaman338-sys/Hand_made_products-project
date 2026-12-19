@@ -6,6 +6,7 @@ import SellerProfile from '@/models/SellerProfile';
 import { requireSeller } from '@/lib/permissions';
 import { productSchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export const dynamic = 'force-dynamic';
 
@@ -172,6 +173,17 @@ export async function POST(req) {
       .populate('categoryId', 'name slug')
       .populate('sellerId', 'name avatar')
       .populate('sellerProfileId', 'shopName slug location logo');
+
+    await emitRealtimeEvent({
+      type: 'product:updated',
+      channels: ['public', 'admin', `seller:${user._id.toString()}`],
+      payload: {
+        action: 'created',
+        productId: newProduct._id.toString(),
+        name: newProduct.name,
+        status: newProduct.status,
+      },
+    });
 
     return apiSuccess(populated, 201);
   } catch (error) {

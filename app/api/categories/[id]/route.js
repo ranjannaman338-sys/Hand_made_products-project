@@ -4,6 +4,7 @@ import Category from '@/models/Category';
 import Product from '@/models/Product';
 import { requireAdmin } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -63,6 +64,12 @@ export async function PATCH(req, { params }) {
 
     await category.save();
 
+    await emitRealtimeEvent({
+      type: 'category:updated',
+      channels: ['public', 'admin'],
+      payload: { action: 'updated', categoryId: category._id.toString(), name: category.name },
+    });
+
     return apiSuccess(category);
   } catch (error) {
     console.error('Category update error:', error);
@@ -87,12 +94,22 @@ export async function DELETE(req, { params }) {
     if (associatedProducts > 0) {
       // Instead of hard deleting, deactivate category
       await Category.findByIdAndUpdate(id, { isActive: false });
+      await emitRealtimeEvent({
+        type: 'category:updated',
+        channels: ['public', 'admin'],
+        payload: { action: 'deactivated', categoryId: id },
+      });
       return apiSuccess({
         message: `Category deactivated rather than deleted because ${associatedProducts} products reference it.`,
       });
     }
 
     await Category.findByIdAndDelete(id);
+    await emitRealtimeEvent({
+      type: 'category:updated',
+      channels: ['public', 'admin'],
+      payload: { action: 'deleted', categoryId: id },
+    });
     return apiSuccess({ message: 'Category deleted successfully' });
   } catch (error) {
     console.error('Category delete error:', error);

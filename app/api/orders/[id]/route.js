@@ -5,6 +5,7 @@ import SellerFulfillment from '@/models/SellerFulfillment';
 import Review from '@/models/Review';
 import { requireAuth } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -110,9 +111,11 @@ export async function PATCH(req, { params }) {
       CANCELLED: 'CANCELLED',
     };
     const mappedStatus = fulfillmentStatusMap[orderStatus];
+    const sellerChannels = [];
     if (mappedStatus) {
       const fulfillments = await SellerFulfillment.find({ orderId: order._id });
       for (const f of fulfillments) {
+        sellerChannels.push(`seller:${f.sellerId.toString()}`);
         if (f.fulfillmentStatus !== mappedStatus) {
           f.fulfillmentStatus = mappedStatus;
           if (mappedStatus === 'SHIPPED' && !f.shippedAt) f.shippedAt = new Date();
@@ -126,6 +129,16 @@ export async function PATCH(req, { params }) {
         }
       }
     }
+
+    await emitRealtimeEvent({
+      type: 'order:updated',
+      channels: ['admin', `user:${order.userId.toString()}`, ...sellerChannels],
+      payload: {
+        orderId: order._id.toString(),
+        orderStatus: order.orderStatus,
+        paymentStatus: order.paymentStatus,
+      },
+    });
 
     return apiSuccess(order);
   } catch (error) {

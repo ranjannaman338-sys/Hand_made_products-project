@@ -6,6 +6,7 @@ import Review from '@/models/Review';
 import { requireAuth } from '@/lib/permissions';
 import { productUpdateSchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -118,6 +119,17 @@ export async function PATCH(req, { params }) {
       .populate('sellerId', 'name avatar')
       .populate('sellerProfileId', 'shopName slug location logo');
 
+    await emitRealtimeEvent({
+      type: 'product:updated',
+      channels: ['public', 'admin', `seller:${product.sellerId.toString()}`],
+      payload: {
+        action: 'updated',
+        productId: product._id.toString(),
+        name: product.name,
+        status: product.status,
+      },
+    });
+
     return apiSuccess(updated);
   } catch (error) {
     console.error('Product update error:', error);
@@ -150,6 +162,15 @@ export async function DELETE(req, { params }) {
     // Soft delete / deactivate
     product.status = 'inactive';
     await product.save();
+
+    await emitRealtimeEvent({
+      type: 'product:updated',
+      channels: ['public', 'admin', `seller:${product.sellerId.toString()}`],
+      payload: {
+        action: 'deactivated',
+        productId: product._id.toString(),
+      },
+    });
 
     return apiSuccess({ message: 'Product deactivated successfully' });
   } catch (error) {

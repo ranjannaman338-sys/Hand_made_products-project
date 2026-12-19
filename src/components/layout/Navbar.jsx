@@ -20,12 +20,14 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useRealtime } from '../../context/RealtimeContext';
 
 export function Navbar() {
   const { user, isAuthenticated, isSeller, isAdmin, logout } = useAuth();
   const { itemCount } = useCart();
   const { wishlistCount } = useWishlist();
   const { isDark, toggleTheme } = useTheme();
+  const { connected } = useRealtime();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -112,7 +114,29 @@ export function Navbar() {
           </nav>
 
           {/* Action Icons */}
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-3 sm:space-x-4">
+            {/* Live Real-Time Status Badge */}
+            <div
+              className={`hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                connected
+                  ? 'bg-olive-50 text-olive-700 border-olive-200'
+                  : 'bg-cream-100 text-charcoal-500 border-cream-200'
+              }`}
+              title={connected ? 'Real-time updates active' : 'Reconnecting to live updates...'}
+            >
+              <span className="relative flex h-2 w-2">
+                {connected && (
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                )}
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    connected ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
+                ></span>
+              </span>
+              <span>{connected ? 'Live' : 'Sync'}</span>
+            </div>
+
             {/* Theme Toggle (Dark / Light Mode) */}
             <button
               onClick={toggleTheme}

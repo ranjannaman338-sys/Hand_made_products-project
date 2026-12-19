@@ -23,27 +23,33 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 
 export function SellerDashboard() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await sellerApi.getDashboard();
-        if (res.success) {
-          setData(res.data);
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
+  const loadDashboard = async (silent = false) => {
+    try {
+      const res = await sellerApi.getDashboard();
+      if (res.success) {
+        setData(res.data);
       }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      if (!silent) setLoading(false);
     }
-    load();
+  };
+
+  useEffect(() => {
+    loadDashboard();
   }, []);
+
+  useRealtimeEvent(['order:created', 'order:updated', 'product:updated', 'seller:updated'], () => {
+    loadDashboard(true);
+  });
 
   return (
     <div className="flex flex-col md:flex-row min-h-[calc(100vh-5rem)]">

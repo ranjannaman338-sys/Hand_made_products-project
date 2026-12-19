@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { DashboardSidebar, DashboardMobileHeader, DashboardStatCard} from '../../components/dashboard/DashboardLayout';
 import { Users, Search, Shield, User, Store } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 import toast from 'react-hot-toast';
 
 export function AdminUsers() {
@@ -14,8 +15,8 @@ export function AdminUsers() {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
 
-  const loadUsers = async () => {
-    setLoading(true);
+  const loadUsers = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = {};
       if (search) params.q = search;
@@ -27,13 +28,17 @@ export function AdminUsers() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadUsers();
   }, [roleFilter]);
+
+  useRealtimeEvent('user:updated', () => {
+    loadUsers(true);
+  });
 
   const handleToggleActive = async (user) => {
     try {

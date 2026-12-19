@@ -19,6 +19,7 @@ import { useWishlist } from '../../context/WishlistContext';
 import { RatingStars } from '../../components/common/RatingStars';
 import { LoadingSpinner, EmptyState } from '../../components/common/LoadingAndEmpty';
 import { ProductCard } from '../../components/products/ProductCard';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 import toast from 'react-hot-toast';
 
 export function ProductDetail() {
@@ -34,38 +35,54 @@ export function ProductDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    async function fetchProductData() {
+  const fetchProductData = async (silent = false) => {
+    if (!silent) {
       setLoading(true);
       setError(null);
-      try {
-        const res = await productApi.getProduct(productId);
-        if (res.success && res.data?.product) {
-          setProduct(res.data.product);
-          setReviews(res.data.reviews || []);
+    }
+    try {
+      const res = await productApi.getProduct(productId);
+      if (res.success && res.data?.product) {
+        setProduct(res.data.product);
+        setReviews(res.data.reviews || []);
+        if (!silent) {
           setSelectedImage(0);
           setQuantity(1);
-
-          // Fetch related products
-          const relRes = await productApi.getRelated(res.data.product._id);
-          if (relRes.success) {
-            setRelatedProducts(relRes.data.products || []);
-          }
-        } else {
-          setError('Product not found.');
         }
-      } catch (err) {
-        setError(err.message || 'Failed to load product details.');
-      } finally {
-        setLoading(false);
-      }
-    }
 
+        const relRes = await productApi.getRelated(res.data.product._id);
+        if (relRes.success) {
+          setRelatedProducts(relRes.data.products || []);
+        }
+      } else if (!silent) {
+        setError('Product not found.');
+      }
+    } catch (err) {
+      if (!silent) setError(err.message || 'Failed to load product details.');
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     if (productId) {
       fetchProductData();
       window.scrollTo(0, 0);
     }
   }, [productId]);
+
+  useRealtimeEvent(['product:updated', 'review:created'], (ev) => {
+    const pid = ev?.payload?.productId;
+    const pids = ev?.payload?.productIds;
+    if (!pid && !pids) {
+      fetchProductData(true);
+      return;
+    }
+    const targetId = product?._id || productId;
+    if (pid === targetId || (Array.isArray(pids) && pids.includes(targetId))) {
+      fetchProductData(true);
+    }
+  });
 
   if (loading) {
     return (

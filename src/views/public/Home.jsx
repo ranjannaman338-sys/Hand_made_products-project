@@ -17,6 +17,7 @@ import { sellerApi } from '../../api/sellerApi';
 import { ProductCard } from '../../components/products/ProductCard';
 import { CategoryCard, ArtisanCard } from '../../components/common/Cards';
 import { SkeletonCard } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 
 export function Home() {
   const [categories, setCategories] = useState([]);
@@ -24,26 +25,31 @@ export function Home() {
   const [artisans, setArtisans] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function loadHomeData() {
-      try {
-        const [catRes, prodRes, artRes] = await Promise.all([
-          categoryApi.getCategories(),
-          productApi.getFeatured(),
-          sellerApi.getArtisans(),
-        ]);
+  const loadHomeData = async (silent = false) => {
+    try {
+      const [catRes, prodRes, artRes] = await Promise.all([
+        categoryApi.getCategories(),
+        productApi.getFeatured(),
+        sellerApi.getArtisans(),
+      ]);
 
-        if (catRes.success) setCategories(catRes.data.categories || []);
-        if (prodRes.success) setFeaturedProducts(prodRes.data.products || []);
-        if (artRes.success) setArtisans(artRes.data.artisans || []);
-      } catch (err) {
-        console.error('Failed to load home page content:', err);
-      } finally {
-        setLoading(false);
-      }
+      if (catRes.success) setCategories(catRes.data.categories || []);
+      if (prodRes.success) setFeaturedProducts(prodRes.data.products || []);
+      if (artRes.success) setArtisans(artRes.data.artisans || []);
+    } catch (err) {
+      console.error('Failed to load home page content:', err);
+    } finally {
+      if (!silent) setLoading(false);
     }
+  };
+
+  useEffect(() => {
     loadHomeData();
   }, []);
+
+  useRealtimeEvent(['product:updated', 'category:updated', 'seller:updated'], () => {
+    loadHomeData(true);
+  });
 
   return (
     <div className="space-y-20 pb-16">

@@ -5,6 +5,7 @@ import { productApi } from '../../api/productApi';
 import { categoryApi } from '../../api/categoryApi';
 import { ProductGrid } from '../../components/products/ProductGrid';
 import { Pagination } from '../../components/common/ModalsAndPagination';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 
 export function Shop() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -29,22 +30,23 @@ export function Shop() {
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [localSearch, setLocalSearch] = useState(q);
 
-  // Fetch categories once
-  useEffect(() => {
-    async function loadCategories() {
-      try {
-        const res = await categoryApi.getCategories();
-        if (res.success) setCategories(res.data.categories || []);
-      } catch (err) {
-        console.error('Failed to load categories:', err);
-      }
+  const loadCategories = useCallback(async () => {
+    try {
+      const res = await categoryApi.getCategories();
+      if (res.success) setCategories(res.data.categories || []);
+    } catch (err) {
+      console.error('Failed to load categories:', err);
     }
-    loadCategories();
   }, []);
 
+  // Fetch categories once
+  useEffect(() => {
+    loadCategories();
+  }, [loadCategories]);
+
   // Fetch products from backend when URL parameters change
-  const fetchProducts = useCallback(async () => {
-    setLoading(true);
+  const fetchProducts = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = {
         page,
@@ -66,15 +68,23 @@ export function Shop() {
       }
     } catch (err) {
       console.error('Failed to fetch products:', err);
-      setProducts([]);
+      if (!silent) setProducts([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [q, selectedCategory, sort, minPrice, maxPrice, minRating, inStock, page]);
 
   useEffect(() => {
     fetchProducts();
   }, [fetchProducts]);
+
+  useRealtimeEvent(['product:updated', 'review:created'], () => {
+    fetchProducts(true);
+  });
+
+  useRealtimeEvent('category:updated', () => {
+    loadCategories();
+  });
 
   const updateParam = (key, value) => {
     const nextParams = new URLSearchParams(searchParams);

@@ -4,6 +4,7 @@ import SellerProfile from '@/models/SellerProfile';
 import User from '@/models/User';
 import { requireAdmin } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -51,6 +52,17 @@ export async function PATCH(req, { params }) {
     await profile.save();
 
     const updated = await SellerProfile.findById(id).populate('userId', 'name email phone avatar');
+
+    await emitRealtimeEvent({
+      type: 'seller:updated',
+      channels: ['admin', 'public', `user:${profile.userId.toString()}`, `seller:${profile.userId.toString()}`],
+      payload: {
+        action: status,
+        sellerProfileId: profile._id.toString(),
+        shopName: profile.shopName,
+        applicationStatus: status,
+      },
+    });
 
     return apiSuccess({
       message: `Seller status updated to ${status}`,

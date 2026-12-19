@@ -3,6 +3,7 @@ import connectDB from '@/lib/mongodb';
 import Product from '@/models/Product';
 import { requireAdmin } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -35,6 +36,17 @@ export async function PATCH(req, { params }) {
     if (!product) {
       return apiError('Product not found', 404);
     }
+
+    await emitRealtimeEvent({
+      type: 'product:updated',
+      channels: ['public', 'admin', `seller:${product.sellerId.toString()}`],
+      payload: {
+        action: 'moderated',
+        productId: product._id.toString(),
+        name: product.name,
+        status: product.status,
+      },
+    });
 
     return apiSuccess({
       message: `Product status updated to ${status}`,

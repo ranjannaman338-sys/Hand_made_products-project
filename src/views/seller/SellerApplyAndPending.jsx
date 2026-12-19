@@ -3,6 +3,7 @@ import { useNavigate, Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { sellerApi } from '../../api/sellerApi';
 import { Store, Sparkles, MapPin, CheckCircle2, Clock, AlertTriangle, ArrowRight, RefreshCw } from 'lucide-react';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 import toast from 'react-hot-toast';
 
 export function SellerApply() {
@@ -168,6 +169,10 @@ export function SellerPending({ onReapply }) {
   useEffect(() => {
     refreshUser();
   }, []);
+
+  useRealtimeEvent('seller:updated', () => {
+    refreshUser();
+  });
 
   const handleRefreshStatus = async () => {
     setRefreshing(true);

@@ -5,6 +5,7 @@ import Product from '@/models/Product';
 import SellerFulfillment from '@/models/SellerFulfillment';
 import { requireAuth } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -63,6 +64,9 @@ export async function POST(req, { params }) {
     await order.save();
 
     // 3. Update fulfillments
+    const fulfillments = await SellerFulfillment.find({ orderId: order._id }).select('sellerId').lean();
+    const sellerChannels = fulfillments.map((f) => `seller:${f.sellerId.toString()}`);
+
     await SellerFulfillment.updateMany(
       { orderId: order._id },
       {
@@ -76,6 +80,23 @@ export async function POST(req, { params }) {
         },
       }
     );
+
+    await emitRealtimeEvent({
+      type: 'order:updated',
+      channels: ['admin', `user:${order.userId.toString()}`, ...sellerChannels],
+      payload: {
+        orderId: order._id.toString(),
+        orderStatus: 'CANCELLED',
+      },
+    });
+    await emitRealtimeEvent({
+      type: 'product:updated',
+      channels: ['public', 'admin', ...sellerChannels],
+      payload: {
+        action: 'stock_restored',
+        productIds: order.items.map((it) => it.productId.toString()),
+      },
+    });
 
     return apiSuccess({
       message: 'Order has been successfully cancelled and stock restored.',

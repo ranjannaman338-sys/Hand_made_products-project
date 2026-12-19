@@ -3,6 +3,7 @@ import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
 import { requireAdmin } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -38,6 +39,15 @@ export async function PATCH(req, { params }) {
     }
 
     await targetUser.save();
+    await emitRealtimeEvent({
+      type: 'user:updated',
+      channels: ['admin', `user:${targetUser._id.toString()}`],
+      payload: {
+        userId: targetUser._id.toString(),
+        role: targetUser.role,
+        isActive: targetUser.isActive,
+      },
+    });
     return apiSuccess(targetUser.toJSON());
   } catch (error) {
     console.error('Update user error:', error);

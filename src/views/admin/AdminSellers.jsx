@@ -3,6 +3,7 @@ import { adminApi } from '../../api/adminApi';
 import { DashboardSidebar, DashboardMobileHeader, DashboardStatCard} from '../../components/dashboard/DashboardLayout';
 import { Store, ShieldCheck, Check, X, AlertTriangle, Eye } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 import toast from 'react-hot-toast';
 
 export function AdminSellers() {
@@ -17,8 +18,8 @@ export function AdminSellers() {
   const [rejectionReason, setRejectionReason] = useState('');
   const [updating, setUpdating] = useState(false);
 
-  const loadSellers = async () => {
-    setLoading(true);
+  const loadSellers = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = {};
       if (statusFilter) params.status = statusFilter;
@@ -29,13 +30,17 @@ export function AdminSellers() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadSellers();
   }, [statusFilter]);
+
+  useRealtimeEvent('seller:updated', () => {
+    loadSellers(true);
+  });
 
   const handleApprove = async (seller) => {
     try {

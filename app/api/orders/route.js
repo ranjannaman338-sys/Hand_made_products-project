@@ -9,6 +9,7 @@ import { requireAuth } from '@/lib/permissions';
 import { calculateOrderPricing } from '@/lib/pricing';
 import { checkoutValidationSchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -169,6 +170,26 @@ export async function POST(req) {
     if (isCartOrder) {
       await Cart.findOneAndUpdate({ userId: user._id }, { items: [] });
     }
+
+    const sellerChannels = Array.from(itemsBySeller.keys()).map((sId) => `seller:${sId}`);
+    await emitRealtimeEvent({
+      type: 'order:created',
+      channels: ['admin', `user:${user._id.toString()}`, ...sellerChannels],
+      payload: {
+        orderId: newOrder._id.toString(),
+        orderStatus: newOrder.orderStatus,
+        totalAmount: newOrder.totalAmount,
+        customerName: data.address.name,
+      },
+    });
+    await emitRealtimeEvent({
+      type: 'product:updated',
+      channels: ['public', 'admin', ...sellerChannels],
+      payload: {
+        action: 'stock_updated',
+        productIds: pricing.verifiedItems.map((it) => it.productId.toString()),
+      },
+    });
 
     return apiSuccess(newOrder, 201);
   } catch (error) {

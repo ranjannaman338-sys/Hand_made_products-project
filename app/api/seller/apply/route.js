@@ -4,6 +4,7 @@ import User from '@/models/User';
 import { requireAuth } from '@/lib/permissions';
 import { sellerApplySchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -38,6 +39,16 @@ export async function POST(req) {
           user.role = 'seller';
           await user.save();
         }
+
+        await emitRealtimeEvent({
+          type: 'seller:updated',
+          channels: ['admin', `user:${user._id.toString()}`],
+          payload: {
+            action: 'reapplied',
+            shopName: existingProfile.shopName,
+            applicationStatus: 'pending',
+          },
+        });
 
         return apiSuccess({
           message: 'Your revised artisan application has been resubmitted for administrator review.',
@@ -75,6 +86,16 @@ export async function POST(req) {
     // Update user role to seller
     user.role = 'seller';
     await user.save();
+
+    await emitRealtimeEvent({
+      type: 'seller:updated',
+      channels: ['admin', `user:${user._id.toString()}`],
+      payload: {
+        action: 'applied',
+        shopName: profile.shopName,
+        applicationStatus: 'pending',
+      },
+    });
 
     return apiSuccess(
       {

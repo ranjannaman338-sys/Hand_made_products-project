@@ -6,6 +6,7 @@ import Product from '@/models/Product';
 import { requireAuth } from '@/lib/permissions';
 import { reviewSchema, validateBody } from '@/lib/validation';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -80,6 +81,15 @@ export async function POST(req) {
     });
 
     const populatedReview = await Review.findById(review._id).populate('userId', 'name avatar');
+
+    await emitRealtimeEvent({
+      type: 'review:created',
+      channels: ['public', 'admin'],
+      payload: {
+        productId: data.productId.toString(),
+        rating: data.rating,
+      },
+    });
 
     return apiSuccess(populatedReview, 201);
   } catch (error) {

@@ -4,6 +4,7 @@ import SellerFulfillment from '@/models/SellerFulfillment';
 import Order from '@/models/Order';
 import { requireSeller } from '@/lib/permissions';
 import { apiSuccess, apiError, handleOptions } from '@/lib/response';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export async function OPTIONS(req) {
   return handleOptions(req);
@@ -102,6 +103,21 @@ export async function PATCH(req, { params }) {
         await order.save();
       }
     }
+
+    const channels = ['admin', `seller:${fulfillment.sellerId.toString()}`];
+    if (order?.userId) {
+      channels.push(`user:${order.userId.toString()}`);
+    }
+    await emitRealtimeEvent({
+      type: 'order:updated',
+      channels,
+      payload: {
+        orderId: fulfillment.orderId.toString(),
+        fulfillmentId: fulfillment._id.toString(),
+        fulfillmentStatus: fulfillment.fulfillmentStatus,
+        orderStatus: order?.orderStatus || fulfillment.fulfillmentStatus,
+      },
+    });
 
     return apiSuccess({
       message: 'Fulfillment status updated successfully',

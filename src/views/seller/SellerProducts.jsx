@@ -6,6 +6,7 @@ import { DashboardSidebar, DashboardMobileHeader, DashboardStatCard} from '../..
 import { Plus, Edit3, Trash2, Eye, Search } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingAndEmpty';
 import { ConfirmationModal } from '../../components/common/ModalsAndPagination';
+import { useRealtimeEvent } from '../../context/RealtimeContext';
 import toast from 'react-hot-toast';
 
 export function SellerProducts() {
@@ -19,8 +20,8 @@ export function SellerProducts() {
   const [productToDelete, setProductToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadProducts = async () => {
-    setLoading(true);
+  const loadProducts = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await sellerApi.getProducts();
       if (res.success) {
@@ -29,13 +30,17 @@ export function SellerProducts() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadProducts();
   }, []);
+
+  useRealtimeEvent('product:updated', () => {
+    loadProducts(true);
+  });
 
   const handleDeleteConfirm = async () => {
     if (!productToDelete) return;
